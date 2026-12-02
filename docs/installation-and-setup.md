@@ -1,6 +1,6 @@
 ---
 title: Installation and setup
-weight: 2
+weight: 3
 ---
 
 Requires Go 1.27 or newer. You can install the package with:

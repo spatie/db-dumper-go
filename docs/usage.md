@@ -1,6 +1,6 @@
 ---
 title: Usage
-weight: 3
+weight: 4
 ---
 
 This is the simplest way to create a dump of a MySQL database:
