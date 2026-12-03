@@ -4,15 +4,15 @@
 [![Tests](https://img.shields.io/github/actions/workflow/status/spatie/db-dumper-go/ci.yml?branch=main&style=flat-square)](https://github.com/spatie/db-dumper-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/github.com/spatie/db-dumper-go.svg)](https://pkg.go.dev/github.com/spatie/db-dumper-go)
 
-Dump MySQL, MariaDB, PostgreSQL, SQLite and MongoDB databases using Go. Behind the scenes `mysqldump`, `mariadb-dump`, `pg_dump`, `sqlite3` and `mongodump` are used.
+This package makes it easy to dump a database using Go. Currently MySQL, MariaDB, PostgreSQL, SQLite and MongoDB are supported. Behind the scenes `mysqldump`, `mariadb-dump`, `pg_dump`, `sqlite3` and `mongodump` are used.
 
 ```go
 func dump(ctx context.Context, password string) error {
-    dumper := dbdumper.New(dbdumper.MySQL)
-    dumper.DBName = "app"
-    dumper.UserName = "user"
-    dumper.Password = password
-    return dumper.DumpToFile(ctx, "dump.sql")
+	dumper := dbdumper.New(dbdumper.MySQL)
+	dumper.DBName = "app"
+	dumper.UserName = "user"
+	dumper.Password = password
+	return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 
@@ -34,9 +34,7 @@ Requires Go 1.27 or newer and the native tool for your database. Install the pac
 go get github.com/spatie/db-dumper-go@v0.1.1
 ```
 
-Import `github.com/spatie/db-dumper-go` as `dbdumper`. Use `dbdumper.MariaDB`, `dbdumper.PostgreSQL`, `dbdumper.SQLite` or `dbdumper.MongoDB` to select another driver. See [usage](docs/usage.md) for all configuration options, custom compressors and examples, and [PHP parity](PARITY.md) for deliberate differences.
-
-SQLite table discovery excludes only the reserved `sqlite_` prefix. User tables such as `sqliteXrecords` remain available when applying table exclusions.
+Import `github.com/spatie/db-dumper-go` as `dbdumper`. Use `dbdumper.MariaDB`, `dbdumper.PostgreSQL`, `dbdumper.SQLite` or `dbdumper.MongoDB` to select another driver. See [usage](docs/usage.md) for configuration and examples.
 
 ## Testing
 

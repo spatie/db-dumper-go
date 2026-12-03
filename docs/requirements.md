@@ -17,4 +17,4 @@ For dumping MongoDB databases, `mongodump` should be installed. MongoDB Database
 
 For compressing dump files, `gzip` or `bzip2` should be installed. Neither is required when compression is disabled. Custom compressors can use other executables.
 
-Use dump tools compatible with your server version and selected flags. No PHP, Rust, SQL driver or database client Go dependency is required.
+Use dump tools compatible with your server version and selected flags.

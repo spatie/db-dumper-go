@@ -7,210 +7,233 @@ This is the simplest way to create a dump of a MySQL database:
 
 ```go
 func dump(ctx context.Context, databaseName, userName, password string) error {
-    dumper := dbdumper.New(dbdumper.MySQL)
-    dumper.DBName = databaseName
-    dumper.UserName = userName
-    dumper.Password = password
-    return dumper.DumpToFile(ctx, "dump.sql")
+	dumper := dbdumper.New(dbdumper.MySQL)
+	dumper.DBName = databaseName
+	dumper.UserName = userName
+	dumper.Password = password
+	return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 
 If you're working with PostgreSQL just use `dbdumper.New(dbdumper.PostgreSQL)`. Most settings are available on both the MySQL and PostgreSQL dumpers.
 
-If the `mysqldump` or `pg_dump` binary is installed in a non-default location, set the directory containing it:
+If the `mysqldump` or `pg_dump` binary is installed in a non-default location, set `BinaryPath` to the directory containing it.
 
 ```go
-dumper.BinaryPath = "/custom/location"
-```
-
-To change the host or port, set `Host` and `Port`. The default host is `localhost`. Default ports are 3306 for MySQL and MariaDB, 5432 for PostgreSQL and 27017 for MongoDB. Pass IPv6 addresses without brackets to `Host`, for example `::1`. URLs use brackets as usual.
-
-```go
-dumper.Host = "database.internal"
-dumper.Port = 3307
-dumper.Socket = "/var/run/mysqld/mysqld.sock"
-dumper.Timeout = 30 * time.Second
-```
-
-`Socket` selects the MySQL/MariaDB socket or PostgreSQL socket directory. A zero timeout disables the package deadline. The context can always impose a deadline or cancellation. Configure the dumper before concurrent use and use different output paths.
-
-### Handling AUTO_INCREMENT values in dumps
-
-#### Skipping AUTO_INCREMENT values
-
-To omit the next AUTO_INCREMENT value from MySQL or MariaDB table definitions, use `SkipAutoIncrement`:
-
-```go
-dumper.SkipAutoIncrement = true
-```
-
-This changes table options, not inserted primary keys or matching text inside row values.
-
-### Including AUTO_INCREMENT values in the dump
-
-By default, AUTO_INCREMENT values are included. To restore that behavior after disabling it:
-
-```go
-dumper.SkipAutoIncrement = false
-```
-
-### Use a database URL
-
-In some applications or environments, database credentials are provided as URLs instead of individual components. Use `SetDatabaseURL`:
-
-```go
-func dumpURL(ctx context.Context, databaseURL string) error {
-    dumper := dbdumper.New(dbdumper.MySQL)
-    if err := dumper.SetDatabaseURL(databaseURL); err != nil {
-        return err
-    }
-    return dumper.DumpToFile(ctx, "dump.sql")
+func dumpWithCustomBinary(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.BinaryPath = "/custom/location"
+	return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 
-A URL such as `mysql://username:password@hostname:3306/dbname` connects to `hostname` on port 3306 and dumps `dbname` with `username` and `password`. Query values for `host`, `port`, `database`, `username` and `password` override URL components. Empty and literal `null` values leave an existing setting unchanged. Values such as `0` and `false` remain strings. Invalid ports return an error without changing configuration.
+If you need to change the host, set `Host`. The default is `localhost`.
 
-SQLite accepts absolute URLs such as `sqlite:///path/to/db.sqlite` and relative URLs such as `sqlite:db.sqlite`. The URL does not switch the driver selected by `New`.
+```go
+func dumpFromHost(ctx context.Context, dumper *dbdumper.Dumper, host string) error {
+	dumper.Host = host
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
+```
+
+The examples below take an already configured dumper. Import `context` and `dbdumper "github.com/spatie/db-dumper-go"`.
+
+### Handling AUTO_INCREMENT values in dumps
+
+When creating a database dump, you might need to control the inclusion of AUTO_INCREMENT values.
+
+#### Skipping AUTO_INCREMENT values
+
+To omit the AUTO_INCREMENT table option in MySQL or MariaDB dumps, set `SkipAutoIncrement`.
+
+```go
+func dumpWithoutAutoIncrement(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.SkipAutoIncrement = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
+```
+
+### Including AUTO_INCREMENT values in the dump
+
+By default, AUTO_INCREMENT values are included. Set `SkipAutoIncrement = false` to include them again after disabling them.
+
+### Use a database URL
+
+In some applications or environments, database credentials are provided as URLs instead of individual components. In this case, you can use `SetDatabaseURL`.
+
+```go
+func dumpURL(ctx context.Context, databaseURL string) error {
+	dumper := dbdumper.New(dbdumper.MySQL)
+	if err := dumper.SetDatabaseURL(databaseURL); err != nil {
+		return err
+	}
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
+```
+
+The package parses the URL and applies its components to the dumper. For example, `mysql://username:password@hostname:3306/dbname` connects to `hostname` on port `3306` and dumps `dbname` with `username` and `password`.
+
+The URL does not change the driver selected by `New`.
 
 ### Dump specific tables
 
-Use a slice of literal table names or native tool patterns:
+Use a slice of table names:
 
 ```go
-dumper.IncludeTables = []string{"table1", "table2", "table3"}
+func dumpTables(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.IncludeTables = []string{"table1", "table2", "table3"}
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
-
-For comma-separated application input, split and trim it before assigning the slice. Slice entries themselves are not split.
 
 ### Don't use column statistics with some old versions of MySQL
 
-MySQL 8's dump tool can query column statistics that older servers do not have. Disable that query with:
+MySQL 8's dump tool can query column statistics that older servers do not have. To avoid this, set `NoColumnStatistics`.
 
 ```go
-dumper.NoColumnStatistics = true
+func dumpWithoutColumnStatistics(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.NoColumnStatistics = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
-
-This adds `--column-statistics=0` and needs a compatible MySQL dump tool.
 
 ### Excluding tables from the dump
 
+You can exclude tables from the dump using a slice:
+
 ```go
-dumper.ExcludeTables = []string{"table1", "table2", "table3"}
+func dumpExceptTables(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.ExcludeTables = []string{"table1", "table2", "table3"}
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
-Nonempty `IncludeTables` and `ExcludeTables` conflict. Clear one before using the other. MySQL/MariaDB, PostgreSQL and SQLite support table selection. Use MongoDB's `Collection` for collection selection instead.
+You cannot combine `IncludeTables` and `ExcludeTables`. For MongoDB, use `Collection` to select a collection instead.
 
 ### Excluding table data from the dump
 
-To dump the structure of certain tables but not their data, for example log tables, use `ExcludeTablesData`. This works with both MySQL and MariaDB.
+If you want to dump the structure of certain tables but not their data, for example log tables, use `ExcludeTablesData`. This works with both MySQL and MariaDB.
+
+You can combine this with `ExcludeTables` to fully exclude some tables and only skip data for others:
 
 ```go
-dumper.ExcludeTables = []string{"cache"}
-dumper.ExcludeTablesData = []string{"logs", "sessions"}
+func dumpWithoutLogs(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.ExcludeTables = []string{"cache"}
+	dumper.ExcludeTablesData = []string{"logs", "sessions"}
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
-MariaDB uses its native `--ignore-table-data` option. Oracle MySQL has no equivalent option. It uses schema, data and trigger passes, in that order. This keeps triggers from firing during restore. Only the data pass dumps rows. Avoid DDL changes while the dump runs because metadata comes from separate connections. This fallback requires SQL output, not `--xml` or `-X`. Bare table names apply to the configured or effective database, not every database selected by `--all-databases`.
+MySQL uses separate schema, data and trigger passes. Avoid schema changes while the dump runs. This requires SQL output and cannot be combined with `--xml`.
 
 ### Including routines in the dump
 
-To include stored procedures and functions in a MySQL or MariaDB dump:
+To include stored procedures and functions in your MySQL or MariaDB dump, set `IncludeRoutines`.
 
 ```go
-dumper.IncludeRoutines = true
+func dumpWithRoutines(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.IncludeRoutines = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
 ### Do not write CREATE TABLE statements that create each dumped table
 
-```go
-dumper.NoCreateTables = true
-```
+You can use `NoCreateTables` to prevent writing create statements.
 
-This adds `--no-create-info` for MySQL/MariaDB or `--data-only` for PostgreSQL.
+```go
+func dumpWithoutCreateStatements(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.NoCreateTables = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
+```
 
 ### Do not write row data
 
+You can use `NoData` to prevent writing row data.
+
 ```go
-dumper.NoData = true
+func dumpWithoutData(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.NoData = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
-This adds `--no-data` for MySQL/MariaDB or `--schema-only` for PostgreSQL. As in PHP, SQLite and MongoDB do not implement these schema/data switches.
+These schema and data settings work with MySQL, MariaDB and PostgreSQL, not SQLite or MongoDB.
 
 ### Append instead of overwriting a dump file
 
-Use `Append` with MySQL or MariaDB to append instead of overwriting. This is useful for two-step dumps when you want the whole schema but only some of the data.
+You can use `Append` with MySQL or MariaDB to append to the file instead of overwriting it. This is useful for two-step dumps when you want to dump the whole schema but only some of the data.
 
 ```go
-dumper.Append = true
+func appendDump(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.Append = true
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
-Append cannot be combined with compression. A dump is appended only after its processes succeed. Disk failure while copying can still leave a partial append. Concurrent appends are not synchronized.
+Append cannot be combined with compression.
 
 ### Adding extra options
 
-Use one slice entry per command-line argument. No shell splitting or evaluation occurs:
+If you want to add an arbitrary option to the dump command, use `ExtraOptions`. Each slice entry is one command-line argument, not a shell command.
 
 ```go
-dumper.ExtraOptions = []string{"--xml"}
-dumper.ExtraOptionsAfterDBName = []string{"--where=id > 7"}
+func dumpAsXML(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.ExtraOptions = []string{"--xml"}
+	return dumper.DumpToFile(ctx, "dump.xml")
+}
 ```
 
-`ExtraOptionsAfterDBName` applies to MySQL and MariaDB. To select databases and include database creation statements:
+With MySQL, you can set the database name using `--databases`. This is useful with the `--add-drop-database` option.
 
 ```go
-dumper.ExtraOptions = []string{"--databases", "dbname", "--add-drop-database"}
+func dumpWithDatabaseStatements(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.ExtraOptions = []string{"--databases", "dbname", "--add-drop-database"}
+	return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
-To back up all databases:
-
-```go
-dumper.ExtraOptions = []string{"--all-databases"}
-```
-
-These options replace the positional database name without changing `DBName`. Never pass `"--databases dbname"` as one entry. Do not accept extra options from untrusted input. Native tools can read and write files or connect elsewhere even without a shell.
+You can also use `[]string{"--all-databases"}` for a full backup of all databases on the MySQL connection. These options override `DBName` for the dump. Only use trusted extra options.
 
 ### Using compression
 
-There are two compressors out of the box:
+If you want the output file to be compressed, you can use a compressor. There are two compressors out of the box:
 
-- `dbdumper.GzipCompressor{}` uses `gzip`.
-- `dbdumper.Bzip2Compressor{}` uses `bzip2`.
+- `dbdumper.GzipCompressor{}` compresses with `gzip`. Make sure `gzip` is installed.
+- `dbdumper.Bzip2Compressor{}` compresses with `bzip2`. Make sure `bzip2` is installed.
 
 ```go
 func dumpCompressed(ctx context.Context, dumper *dbdumper.Dumper) error {
-    dumper.Compressor = dbdumper.GzipCompressor{}
-    return dumper.DumpToFile(ctx, "dump.sql.gz")
+	dumper.Compressor = dbdumper.GzipCompressor{}
+	return dumper.DumpToFile(ctx, "dump.sql.gz")
 }
 ```
 
-The extension is not added automatically. `dumper.Compressor.Extension()` returns `gz`, `bz2` or a custom extension. Set `Compressor` to `nil` to disable compression.
+The filename extension is not added automatically.
 
 ### Creating your own compressor
 
-Implement the `Compressor` interface:
+You can create your own compressor by implementing the `Compressor` interface:
 
 ```go
 type Compressor interface {
-    Command() (program string, args []string)
-    Extension() string
+	Command() (program string, args []string)
+	Extension() string
 }
 ```
 
-The executable reads the completed dump from stdin and writes compressed bytes to stdout. Return a nonzero exit status on failure. For example, a custom gzip level:
+`Command` returns the program and arguments that the database dump will be piped to. Here's a compressor that uses gzip's highest compression level.
 
 ```go
 type BestGzip struct{}
 
 func (BestGzip) Command() (string, []string) { return "gzip", []string{"-9"} }
-func (BestGzip) Extension() string { return "gz" }
+func (BestGzip) Extension() string           { return "gz" }
 
-// In your backup function:
-dumper.Compressor = BestGzip{}
+func dumpWithBestGzip(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.Compressor = BestGzip{}
+	return dumper.DumpToFile(ctx, "dump.sql.gz")
+}
 ```
 
-### Other native options
-
-MySQL and MariaDB also support `SkipSSL`, `SSLFlag`, `KeepComments`, `NoExtendedInserts`, `SingleTransaction`, `SkipLockTables`, `Quick`, `DefaultCharacterSet` and `GTIDPurged`. Flags default to false. Comments are skipped and extended inserts are enabled unless you opt out. `GTIDPurged` defaults to the native tool's AUTO behavior. Disable SSL with `SkipSSL = true`. `SSLFlag` can be `skip-ssl`, `ssl-mode=DISABLED` or `ssl-mode=PREFERRED`. The default disable flag is `ssl-mode=DISABLED` for MySQL and `skip-ssl` for MariaDB.
-
-Set `WithoutSandboxMode = true` on MariaDB to remove its leading sandbox directive when present. Set `UseInserts = true` on PostgreSQL to use INSERT statements instead of COPY. MongoDB supports `Collection` and `AuthenticationDatabase`, with optional username/password authentication. SQLite's `Tables(ctx)` returns sorted user table names without internal tables whose names start with the literal `sqlite_` prefix. Names such as `sqliteXrecords` are user tables and remain in dumps when excluding other tables.
-
-See [processes and output](processes-and-output.md) for command inspection, execution replacement and failure behavior.
+See [processes and output](processes-and-output.md) for preparing commands and customizing process execution.

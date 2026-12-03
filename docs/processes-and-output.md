@@ -5,50 +5,45 @@ weight: 5
 
 ## Inspecting a command
 
-`Prepare(ctx)` replaces PHP's shell-string `getDumpCommand` and Symfony process object:
+You can prepare a dump command before executing it. In Go, `Prepare` returns a command with a program and argument slice instead of a shell string.
 
 ```go
 func dumpPrepared(ctx context.Context, dumper *dbdumper.Dumper) error {
-    command, err := dumper.Prepare(ctx)
-    if err != nil {
-        return err
-    }
-    defer command.Close()
+	command, err := dumper.Prepare(ctx)
+	if err != nil {
+		return err
+	}
+	defer command.Close()
 
-    // Inspect command.Program, Args, AdditionalArgs, Environment and Stdin.
-    return command.DumpToFile(ctx, "dump.sql")
+	return command.DumpToFile(ctx, "dump.sql")
 }
 ```
 
-Preparation owns temporary credential files until `Close`. Keep the command open while using it. Do not copy an owning command or execute it after closing. Do not mutate its fields during execution. Extra arguments and inherited environment variables may contain secrets, so do not log them. The default string formatting of `Dumper` and `Command` omits their configuration.
+Keep the command open until it has finished. `Close` removes its temporary credential files. Do not log arguments or environment variables that could contain credentials.
 
 ## Replacing process execution
 
-Configuration fields are exported. Custom compressors implement `Compressor`. Set `Run` to customize native process execution, for example to select an executable in a container:
+Set `Run` to customize native process execution, for example to run the dump tool in a container.
 
 ```go
-dumper.Run = func(cmd *exec.Cmd) error {
-    // Adjust cmd.Path, cmd.Args or cmd.Env if needed.
-    return cmd.Run()
+func dumpWithRunner(ctx context.Context, dumper *dbdumper.Dumper) error {
+	dumper.Run = func(cmd *exec.Cmd) error {
+		return cmd.Run()
+	}
+	return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 
-Every native execution uses this function, including SQLite table discovery, subsequent MySQL passes and compression. The supplied `exec.Cmd` has its context, input, output and credentials configured. A replacement must honor cancellation, wait for completion and return failures. Callers that replace execution own the security and diagnostics of that implementation.
-
-Applications can use an interface with `DumpToFile(context.Context, string) error` to replace the whole dumper without depending on a package-specific base class.
+The command already has its context, input, output and credentials configured. Your runner must wait for completion and return any failure.
 
 ## Credentials
 
-MySQL and MariaDB use an escaped private option file. PostgreSQL uses an escaped private pgpass file and `PGDATABASE`, with interactive prompting disabled. Inherited `PGPASSWORD`, `PGSERVICE` and `PGSERVICEFILE` are removed. MongoDB uses a private password config file instead of a command-line password.
+The native dump tools receive passwords through private temporary files rather than command-line arguments. Native error output is omitted because it can contain credentials.
 
-Files use mode 0600 on Unix. On Windows, secure the account's temporary directory with appropriate ACLs. Credentials remain ordinary Go strings in memory. These protections do not prevent access by an administrator or another process running as the same account.
-
-Native stderr is discarded because a tool can echo credentials. Errors retain the program and wrapped process failure, not arguments or captured diagnostics. Avoid secrets in executable paths and do not add secrets to custom errors. `errors.As` can recover `*dbdumper.ProcessError` and `*exec.ExitError`. `errors.Is` recognizes `ErrInvalidConfig`, `ErrInvalidURL`, `ErrEmptyDump`, `context.Canceled` and `context.DeadlineExceeded`.
+Use `errors.Is` with `ErrInvalidConfig`, `ErrInvalidURL` or `ErrEmptyDump` to recognize package errors. `errors.As` can retrieve the underlying process error.
 
 ## Output and cancellation
 
-Dumps are staged in private files beside the destination. Empty raw output is rejected before compression, and empty compressed output is rejected too. Dump, filter and compressor failures leave an existing destination untouched. Overwrites use `os.Rename`, subject to the operating system's replacement guarantees. This needs free space for the raw dump and additional filtered or compressed files. It replaces the old file's permissions rather than preserving them. There is no fsync durability guarantee.
+Dumps are written to temporary files beside the destination. A failed dump or compression leaves an existing destination untouched. Make sure there is enough space for both the temporary files and the final dump.
 
-Output symlinks and non-regular files are rejected. SQLite opens its source read-only, starts a transaction before `.dump` for a consistent WAL snapshot and rejects source/output aliases including hard links. Excluding every SQLite table produces an empty transaction, not a full dump. Exclusion discovery happens before the snapshot, so avoid concurrent DDL changes.
-
-`DumpToFile` uses a single context deadline for preparation, native dump passes and compression. A prepared command gets a fresh configured timeout when executed. Direct child processes are killed and reaped on cancellation. Independently spawned descendants are not managed. File-system calls and final append copying cannot be interrupted midway. Use trusted source and destination directories. Path checks are not a sandbox against hostile concurrent replacement.
+Pass a context to cancel a dump. You can also set `Dumper.Timeout` to limit the complete operation, including compression. A zero timeout adds no package deadline.
