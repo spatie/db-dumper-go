@@ -266,7 +266,7 @@ func (d *Dumper) Tables(ctx context.Context) ([]string, error) {
 		return nil, err
 	}
 	var output strings.Builder
-	err = d.run(ctx, program, []string{"-readonly", "-bail", "-json", path, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name"}, nil, nil, &output)
+	err = d.run(ctx, program, []string{"-readonly", "-bail", "-json", path, "SELECT name FROM sqlite_master WHERE type='table' AND name NOT GLOB 'sqlite_*' ORDER BY name"}, nil, nil, &output)
 	if err != nil {
 		return nil, err
 	}

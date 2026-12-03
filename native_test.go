@@ -190,3 +190,28 @@ func TestNativeSQLiteWALSnapshot(t *testing.T) {
 		t.Fatal("writer missing", got)
 	}
 }
+
+func TestNativeSQLiteExclusionsKeepSimilarlyNamedUserTables(t *testing.T) {
+	if _, err := exec.LookPath("sqlite3"); err != nil {
+		t.Skip("sqlite3 not installed")
+	}
+	dir := t.TempDir()
+	source := filepath.Join(dir, "source.sqlite")
+	sqlite(t, source, "CREATE TABLE sqliteXrecords (id INTEGER PRIMARY KEY AUTOINCREMENT); INSERT INTO sqliteXrecords DEFAULT VALUES; CREATE TABLE logs (message TEXT);")
+	d := dbdumper.New(dbdumper.SQLite)
+	d.DBName = source
+	tables, err := d.Tables(t.Context())
+	if err != nil || !reflect.DeepEqual(tables, []string{"logs", "sqliteXrecords"}) {
+		t.Fatalf("user tables = %v, %v", tables, err)
+	}
+	d.ExcludeTables = []string{"logs"}
+	output := filepath.Join(dir, "dump.sql")
+	if err := d.DumpToFile(t.Context(), output); err != nil {
+		t.Fatal(err)
+	}
+	restored := filepath.Join(dir, "restored.sqlite")
+	sqlite(t, restored, read(t, output))
+	if got := sqlite(t, restored, "SELECT id FROM sqliteXrecords;"); got != "1" {
+		t.Fatalf("user data lost: %s", got)
+	}
+}

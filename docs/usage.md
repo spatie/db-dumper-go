@@ -203,6 +203,6 @@ dumper.Compressor = BestGzip{}
 
 MySQL and MariaDB also support `SkipSSL`, `SSLFlag`, `KeepComments`, `NoExtendedInserts`, `SingleTransaction`, `SkipLockTables`, `Quick`, `DefaultCharacterSet` and `GTIDPurged`. Flags default to false. Comments are skipped and extended inserts are enabled unless you opt out. `GTIDPurged` defaults to the native tool's AUTO behavior. Disable SSL with `SkipSSL = true`. `SSLFlag` can be `skip-ssl`, `ssl-mode=DISABLED` or `ssl-mode=PREFERRED`. The default disable flag is `ssl-mode=DISABLED` for MySQL and `skip-ssl` for MariaDB.
 
-Set `WithoutSandboxMode = true` on MariaDB to remove its leading sandbox directive when present. Set `UseInserts = true` on PostgreSQL to use INSERT statements instead of COPY. MongoDB supports `Collection` and `AuthenticationDatabase`, with optional username/password authentication. SQLite's `Tables(ctx)` returns sorted user table names without internal `sqlite_%` tables.
+Set `WithoutSandboxMode = true` on MariaDB to remove its leading sandbox directive when present. Set `UseInserts = true` on PostgreSQL to use INSERT statements instead of COPY. MongoDB supports `Collection` and `AuthenticationDatabase`, with optional username/password authentication. SQLite's `Tables(ctx)` returns sorted user table names without internal tables whose names start with the literal `sqlite_` prefix. Names such as `sqliteXrecords` are user tables and remain in dumps when excluding other tables.
 
 See [processes and output](processes-and-output.md) for command inspection, execution replacement and failure behavior.

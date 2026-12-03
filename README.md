@@ -32,10 +32,12 @@ All documentation is available [on our documentation site](https://spatie.be/doc
 Requires Go 1.27 or newer and the native tool for your database. Install the package with:
 
 ```sh
-go get github.com/spatie/db-dumper-go@v0.1.0
+go get github.com/spatie/db-dumper-go@v0.1.1
 ```
 
 Import `github.com/spatie/db-dumper-go` as `dbdumper`. Use `dbdumper.MariaDB`, `dbdumper.PostgreSQL`, `dbdumper.SQLite` or `dbdumper.MongoDB` to select another driver. See [usage](docs/usage.md) for all configuration options, custom compressors and examples, and [PHP parity](PARITY.md) for deliberate differences.
+
+SQLite table discovery excludes only the reserved `sqlite_` prefix. User tables such as `sqliteXrecords` remain available when applying table exclusions.
 
 ## Testing
 
