@@ -1,12 +1,18 @@
 ---
 title: Installation and setup
-weight: 2
+weight: 3
 ---
 
-Requires Go 1.27 or newer. After publication:
+Requires Go 1.27 or newer. You can install the package with:
 
 ```sh
-go get github.com/{{owner}}/{{repository}}@v0.1.0
+go get github.com/spatie/db-dumper-go@v0.1.0
 ```
 
-During development, run `go work init . ../{{repository}}` from a neighboring application. Do not commit a local `replace` directive.
+Import the package as `dbdumper`:
+
+```go
+import "github.com/spatie/db-dumper-go"
+```
+
+This is a standalone module with no Laravel or third-party Go dependency. Install the native database tools described in [requirements](requirements.md).
