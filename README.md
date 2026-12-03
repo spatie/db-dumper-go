@@ -7,13 +7,12 @@
 Dump MySQL, MariaDB, PostgreSQL, SQLite and MongoDB databases using Go. Behind the scenes `mysqldump`, `mariadb-dump`, `pg_dump`, `sqlite3` and `mongodump` are used.
 
 ```go
-dumper := dbdumper.New(dbdumper.MySQL)
-dumper.DBName = "app"
-dumper.UserName = "user"
-dumper.Password = password
-
-if err := dumper.DumpToFile(ctx, "dump.sql"); err != nil {
-    return err
+func dump(ctx context.Context, password string) error {
+    dumper := dbdumper.New(dbdumper.MySQL)
+    dumper.DBName = "app"
+    dumper.UserName = "user"
+    dumper.Password = password
+    return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 

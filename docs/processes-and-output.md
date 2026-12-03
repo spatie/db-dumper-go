@@ -8,14 +8,16 @@ weight: 5
 `Prepare(ctx)` replaces PHP's shell-string `getDumpCommand` and Symfony process object:
 
 ```go
-command, err := dumper.Prepare(ctx)
-if err != nil {
-    return err
-}
-defer command.Close()
+func dumpPrepared(ctx context.Context, dumper *dbdumper.Dumper) error {
+    command, err := dumper.Prepare(ctx)
+    if err != nil {
+        return err
+    }
+    defer command.Close()
 
-// Inspect command.Program, Args, AdditionalArgs, Environment and Stdin.
-return command.DumpToFile(ctx, "dump.sql")
+    // Inspect command.Program, Args, AdditionalArgs, Environment and Stdin.
+    return command.DumpToFile(ctx, "dump.sql")
+}
 ```
 
 Preparation owns temporary credential files until `Close`. Keep the command open while using it. Do not copy an owning command or execute it after closing. Do not mutate its fields during execution. Extra arguments and inherited environment variables may contain secrets, so do not log them. The default string formatting of `Dumper` and `Command` omits their configuration.

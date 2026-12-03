@@ -6,11 +6,13 @@ weight: 4
 This is the simplest way to create a dump of a MySQL database:
 
 ```go
-dumper := dbdumper.New(dbdumper.MySQL)
-dumper.DBName = databaseName
-dumper.UserName = userName
-dumper.Password = password
-err := dumper.DumpToFile(ctx, "dump.sql")
+func dump(ctx context.Context, databaseName, userName, password string) error {
+    dumper := dbdumper.New(dbdumper.MySQL)
+    dumper.DBName = databaseName
+    dumper.UserName = userName
+    dumper.Password = password
+    return dumper.DumpToFile(ctx, "dump.sql")
+}
 ```
 
 If you're working with PostgreSQL just use `dbdumper.New(dbdumper.PostgreSQL)`. Most settings are available on both the MySQL and PostgreSQL dumpers.
@@ -57,12 +59,16 @@ dumper.SkipAutoIncrement = false
 In some applications or environments, database credentials are provided as URLs instead of individual components. Use `SetDatabaseURL`:
 
 ```go
-if err := dumper.SetDatabaseURL("mysql://username:password@hostname:3306/dbname"); err != nil {
-    return err
+func dumpURL(ctx context.Context, databaseURL string) error {
+    dumper := dbdumper.New(dbdumper.MySQL)
+    if err := dumper.SetDatabaseURL(databaseURL); err != nil {
+        return err
+    }
+    return dumper.DumpToFile(ctx, "dump.sql")
 }
 ```
 
-The dumper connects to `hostname` on port 3306 and dumps `dbname` with `username` and `password`. Query values for `host`, `port`, `database`, `username` and `password` override URL components. Empty and literal `null` values leave an existing setting unchanged. Values such as `0` and `false` remain strings. Invalid ports return an error without changing configuration.
+A URL such as `mysql://username:password@hostname:3306/dbname` connects to `hostname` on port 3306 and dumps `dbname` with `username` and `password`. Query values for `host`, `port`, `database`, `username` and `password` override URL components. Empty and literal `null` values leave an existing setting unchanged. Values such as `0` and `false` remain strings. Invalid ports return an error without changing configuration.
 
 SQLite accepts absolute URLs such as `sqlite:///path/to/db.sqlite` and relative URLs such as `sqlite:db.sqlite`. The URL does not switch the driver selected by `New`.
 
@@ -170,8 +176,10 @@ There are two compressors out of the box:
 - `dbdumper.Bzip2Compressor{}` uses `bzip2`.
 
 ```go
-dumper.Compressor = dbdumper.GzipCompressor{}
-err := dumper.DumpToFile(ctx, "dump.sql.gz")
+func dumpCompressed(ctx context.Context, dumper *dbdumper.Dumper) error {
+    dumper.Compressor = dbdumper.GzipCompressor{}
+    return dumper.DumpToFile(ctx, "dump.sql.gz")
+}
 ```
 
 The extension is not added automatically. `dumper.Compressor.Extension()` returns `gz`, `bz2` or a custom extension. Set `Compressor` to `nil` to disable compression.
